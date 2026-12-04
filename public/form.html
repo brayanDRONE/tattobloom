@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#160c17">
+    <title>Tu ficha · tattoo bloom</title>
+    <link rel="stylesheet" href="/styles.css">
+    <script src="/form.js" defer></script>
+  </head>
+  <body class="form-page">
+    <div class="form-background" aria-hidden="true">
+      <video id="form-video" muted loop playsinline preload="none" poster="/fondo-formulario.jpg">
+        <source src="/media/form-background.mp4" type="video/mp4">
+      </video>
+    </div>
+    <main class="form-main">
+      <p id="demo-banner" class="demo-banner hidden">Demostración con datos ficticios · No se guardan ni envían respuestas</p>
+      <section id="welcome-screen" class="welcome-screen hidden" aria-labelledby="welcome-title">
+        <video id="welcome-backdrop" class="welcome-backdrop" muted loop playsinline preload="none" poster="/fondo-bienvenida.jpg" aria-hidden="true">
+          <source src="/fondo-bienvenida-ida-vuelta.mp4" type="video/mp4">
+        </video>
+        <video id="welcome-video" class="welcome-video" muted loop playsinline preload="none" poster="/fondo-bienvenida.jpg" aria-hidden="true">
+          <source src="/fondo-bienvenida-ida-vuelta.mp4" type="video/mp4">
+        </video>
+        <div class="welcome-content">
+          <h1 id="welcome-title">Hola, <em id="welcome-name"></em></h1>
+          <p class="intro">Queremos conocer un poco más de ti para acompañarte mejor.</p>
+          <button id="start-button" class="button button-dark" type="button">Comenzar formulario <span aria-hidden="true">→</span></button>
+          <p id="welcome-demo-note" class="welcome-demo-note hidden">Datos ficticios · Sin envío</p>
+        </div>
+      </section>
+      <section id="form-shell" class="form-shell hidden" aria-live="polite">
+        <div class="client-intro">
+          <p class="eyebrow">FORMULARIO DE ADMISIÓN Y CONSENTIMIENTO INFORMADO</p>
+          <h1>Hola, <em id="client-name"></em></h1>
+          <p class="intro" id="form-introduction"></p>
+          <div class="service-pill"><span>Tu servicio</span><strong id="service-name"></strong></div>
+        </div>
+
+        <div id="progress-area" class="progress-area">
+          <div class="progress-label"><span id="step-label">PASO 1 DE 5</span><span id="progress-percent">20%</span></div>
+          <div class="progress-track"><span id="progress-fill"></span></div>
+          <div class="step-dots" id="step-dots" aria-hidden="true"></div>
+        </div>
+
+        <form id="intake-form" novalidate>
+          <div id="step-content" class="step-content" tabindex="-1"></div>
+          <div id="form-error" class="form-error hidden" role="alert"></div>
+          <div class="step-controls">
+            <button id="back-button" class="button button-quiet" type="button">← Atrás</button>
+            <button id="next-button" class="button button-dark" type="button">Continuar <span aria-hidden="true">→</span></button>
+            <button id="submit-button" class="button button-dark hidden" type="submit">Enviar mis respuestas <span aria-hidden="true">↗</span></button>
+          </div>
+        </form>
+      </section>
+
+      <section id="status-screen" class="status-screen hidden" role="status">
+        <div class="status-symbol" aria-hidden="true">✳</div>
+        <p class="eyebrow">TATTOO BLOOM</p>
+        <h1 id="status-title">Un momento...</h1>
+        <p id="status-message" class="intro"></p>
+        <a id="demo-link" class="text-link hidden" href="/demo">Ver demostración ficticia <span aria-hidden="true">↗</span></a>
+      </section>
+    </main>
+  </body>
+</html>
