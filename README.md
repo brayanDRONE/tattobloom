@@ -1,5 +1,7 @@
 # tattoo bloom · ficha de antecedentes
 
+Automatización de formulario de consentimiento informado.
+
 Aplicación web independiente para recopilar antecedentes antes de un tatuaje, obtener dos aceptaciones y enviar a la profesional un PDF mediante Resend. La bienvenida y el formulario usan los recursos proporcionados en la carpeta `images`.
 
 ## Requisitos
