@@ -240,6 +240,18 @@ function asyncRoute(handler) {
   return (request, response, next) => Promise.resolve(handler(request, response, next)).catch(next);
 }
 
+function normalizePhone(value) {
+  if (!value) return "";
+  if (value.length > 30 || !/^\+?[\d\s().-]+$/.test(value)) {
+    throw makeError("Ingresa un teléfono válido con código de país.");
+  }
+  const digits = value.replace(/\D/g, "");
+  if (!value.startsWith("+") && /^9\d{8}$/.test(digits)) return `56${digits}`;
+  if (!value.startsWith("+") && /^569\d{8}$/.test(digits)) return digits;
+  if (value.startsWith("+") && /^[1-9]\d{7,14}$/.test(digits)) return digits;
+  throw makeError("Ingresa un celular chileno de 9 dígitos o un número internacional con + y código de país.");
+}
+
 function validateAnswers(body) {
   if (!body || typeof body !== "object" || body.accepted !== true || body.privacyAccepted !== true) {
     throw makeError("Debes aceptar el consentimiento y autorizar el tratamiento de datos.");
@@ -290,6 +302,8 @@ function buildPdf(record, answers, receivedAt) {
     }
     document.moveDown(0.7).fontSize(11).fillColor("#4f4850");
     document.text(`Cliente: ${record.clientName}`);
+    if (record.clientRut) document.text(`RUT: ${record.clientRut}`);
+    if (record.clientPhone) document.text(`Teléfono: +${record.clientPhone}`);
     document.text(`Servicio: ${record.service}`);
     document.text(`Identificador de ficha: ${record.clientId}`);
     document.text(`Fecha y hora de aceptación y recepción: ${receivedAt.toISOString()} (UTC)`);
@@ -442,6 +456,8 @@ app.post("/api/admin/links", requireAdmin, asyncRoute(async (request, response) 
     return response.status(503).json({ error: "Completa primero la configuración pendiente antes de crear enlaces para clientas." });
   }
   const clientName = typeof request.body?.clientName === "string" ? request.body.clientName.trim() : "";
+  const clientRut = request.body?.clientRut;
+  const clientPhone = request.body?.clientPhone;
   const service = request.body?.service;
   if (!clientName || clientName.length > 100 || /[\u0000-\u001f]/.test(clientName)) {
     return response.status(400).json({ error: "Ingresa un nombre de clienta válido (máximo 100 caracteres)." });
@@ -449,6 +465,14 @@ app.post("/api/admin/links", requireAdmin, asyncRoute(async (request, response) 
   if (typeof service !== "string" || !services.includes(service)) {
     return response.status(400).json({ error: "Selecciona un servicio disponible." });
   }
+  if (clientRut !== undefined && (typeof clientRut !== "string" || clientRut.length > 20 ||
+      (clientRut.trim() && !/^[0-9][0-9.kK-]*$/.test(clientRut.trim())))) {
+    return response.status(400).json({ error: "Ingresa un RUT válido o deja el campo vacío." });
+  }
+  if (clientPhone !== undefined && typeof clientPhone !== "string") {
+    return response.status(400).json({ error: "Ingresa un teléfono válido o deja el campo vacío." });
+  }
+  const phone = normalizePhone((clientPhone || "").trim());
   if (!Number.isInteger(ttlDays) || ttlDays < 1 || ttlDays > 30) {
     return response.status(503).json({ error: "LINK_TTL_DAYS debe ser un número entre 1 y 30." });
   }
@@ -456,8 +480,8 @@ app.post("/api/admin/links", requireAdmin, asyncRoute(async (request, response) 
   const token = crypto.randomBytes(32).toString("base64url");
   const key = crypto.createHash("sha256").update(token).digest("hex");
   const expiresAt = Date.now() + ttlDays * 24 * 60 * 60 * 1000;
-  await setToken(key, { clientName, clientId: crypto.randomUUID(), service, expiresAt, sending: false });
-  response.json({ url: `${configuredUrl}/form/${token}`, expiresAt: new Date(expiresAt).toISOString() });
+  await setToken(key, { clientName, clientRut: (clientRut || "").trim(), clientPhone: phone, clientId: crypto.randomUUID(), service, expiresAt, sending: false });
+  response.json({ url: `${configuredUrl}/form/${token}`, expiresAt: new Date(expiresAt).toISOString(), whatsappNumber: phone });
 }));
 
 app.get("/api/form-config", asyncRoute(async (request, response) => {

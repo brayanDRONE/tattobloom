@@ -3,12 +3,17 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#f7f3ed">
+    <meta name="theme-color" content="#160c17">
     <title>Panel profesional · tattoo bloom</title>
     <link rel="stylesheet" href="/styles.css">
     <script src="/admin.js" defer></script>
   </head>
   <body class="admin-page">
+    <div class="admin-background" aria-hidden="true">
+      <video id="admin-video" muted loop playsinline preload="none" poster="/fondo-formulario.jpg">
+        <source src="/media/form-background.mp4" type="video/mp4">
+      </video>
+    </div>
     <header class="site-header">
       <a class="wordmark" href="/admin" aria-label="tattoo bloom, inicio">
         <span class="wordmark-flower" aria-hidden="true">✳</span>
@@ -35,8 +40,8 @@
         <div class="dashboard-heading">
           <div>
             <p class="eyebrow">PANEL PROFESIONAL</p>
-            <h1>Preparar una <em>consulta.</em></h1>
-            <p class="intro">Crea un enlace individual que vence después del plazo configurado.</p>
+            <h1>Buen día, <em>Catalina.</em></h1>
+            <p class="intro">Cuéntame, ¿con quién vamos a trabajar?</p>
           </div>
           <button id="logout-button" class="button button-quiet" type="button">Cerrar sesión</button>
         </div>
@@ -50,18 +55,27 @@
 
         <div class="dashboard-grid">
           <form id="link-form" class="panel-card stack-form">
-            <p class="eyebrow">NUEVO ENLACE</p>
+            <p class="eyebrow">DATOS DE LA CLIENTA</p>
             <label for="client-name">Nombre de la clienta</label>
             <input id="client-name" name="clientName" type="text" maxlength="100" autocomplete="off" placeholder="Ej. Camila" required>
+            <label for="client-rut">RUT <span class="optional">(opcional)</span></label>
+            <input id="client-rut" name="clientRut" type="text" maxlength="20" autocomplete="off" placeholder="Ej. 12.345.678-5">
+            <label for="client-phone">Teléfono <span class="optional">(opcional)</span></label>
+            <input id="client-phone" name="clientPhone" type="tel" maxlength="30" autocomplete="off" placeholder="Ej. 9 1234 5678">
+            <p class="field-note">Para WhatsApp, ingresa un celular chileno o un número internacional con código de país (+).</p>
             <label for="service">Servicio</label>
             <select id="service" name="service" required></select>
             <p class="field-note">El enlace es personal, de un solo uso y vence en <strong id="expiry-days">7 días</strong>.</p>
             <button id="create-link" class="button button-dark" type="submit">Crear enlace seguro <span aria-hidden="true">↗</span></button>
             <p id="link-message" class="form-message" role="alert"></p>
             <div id="created-link" class="created-link hidden">
-              <span class="eyebrow">ENLACE LISTO · CÓPIALO PARA COMPARTIR</span>
+              <span class="eyebrow">ENLACE LISTO PARA COMPARTIR</span>
               <a id="link-output" href="#" rel="noreferrer"></a>
-              <button id="copy-link" class="button button-light" type="button">Copiar enlace</button>
+              <div class="share-actions">
+                <button id="copy-link" class="button button-light" type="button">Copiar enlace</button>
+                <a id="share-whatsapp" class="button button-dark" href="https://wa.me/" target="_blank" rel="noopener noreferrer">Enviar por WhatsApp ↗</a>
+              </div>
+              <p class="field-note">Comparte este enlace solo con la clienta correspondiente.</p>
             </div>
           </form>
 
@@ -69,8 +83,8 @@
             <div class="aside-icon" aria-hidden="true">✳</div>
             <p class="eyebrow">PRIVACIDAD POR DISEÑO</p>
             <h2>Solo lo necesario.<br><em>Solo para ti.</em></h2>
-            <p>Las respuestas no se guardan en una base de datos. Se transmiten para generar el PDF y enviarlo al correo configurado.</p>
-            <p class="aside-small">Evita compartir enlaces públicamente. Al reiniciar el servidor, los enlaces pendientes dejan de funcionar.</p>
+            <p>El nombre y los datos opcionales se guardan temporalmente para preparar la ficha. Las respuestas se envían en un PDF al correo configurado.</p>
+            <p class="aside-small">Cada enlace es personal, vence y puede utilizarse una sola vez.</p>
           </aside>
         </div>
       </section>

@@ -188,12 +188,42 @@ test("validates links, gates setup behind login, and sends a one-time PDF", asyn
   assert.equal(adminConfig.status, 200);
   assert.equal((await adminConfig.json()).readiness.ready, true);
 
+  for (const fields of [
+    { clientRut: "rut inválido" },
+    { clientRut: 123 },
+    { clientPhone: "12345" },
+    { clientPhone: "+56 ABC" },
+    { clientPhone: 123 }
+  ]) {
+    const invalid = await jsonRequest(`${baseUrl}/api/admin/links`, {
+      method: "POST",
+      headers: { Cookie: clientCookie },
+      body: JSON.stringify({ clientName: "Camila Ejemplo", service: "tatto", ...fields })
+    });
+    assert.equal(invalid.response.status, 400);
+  }
+  const international = await jsonRequest(`${baseUrl}/api/admin/links`, {
+    method: "POST",
+    headers: { Cookie: clientCookie },
+    body: JSON.stringify({ clientName: "Ejemplo", service: "tatto", clientPhone: "+1 (202) 555-0123" })
+  });
+  assert.equal(international.response.status, 200);
+  assert.equal(international.data.whatsappNumber, "12025550123");
+  const withoutOptional = await jsonRequest(`${baseUrl}/api/admin/links`, {
+    method: "POST",
+    headers: { Cookie: clientCookie },
+    body: JSON.stringify({ clientName: "Ejemplo", service: "tatto" })
+  });
+  assert.equal(withoutOptional.response.status, 200);
+  assert.equal(withoutOptional.data.whatsappNumber, "");
+
   const linkResponse = await jsonRequest(`${baseUrl}/api/admin/links`, {
     method: "POST",
     headers: { Cookie: clientCookie },
-    body: JSON.stringify({ clientName: "Camila Ejemplo", service: "tatto" })
+    body: JSON.stringify({ clientName: "Camila Ejemplo", service: "tatto", clientRut: "12.345.678-5", clientPhone: "9 1234 5678" })
   });
   assert.equal(linkResponse.response.status, 200);
+  assert.equal(linkResponse.data.whatsappNumber, "56912345678");
   assert.doesNotMatch(linkResponse.data.url, /Camila|tatto/i);
 
   const openLink = await fetch(linkResponse.data.url, { redirect: "manual" });
@@ -202,7 +232,10 @@ test("validates links, gates setup behind login, and sends a one-time PDF", asyn
   const formCookie = openLink.headers.get("set-cookie").split(";")[0];
   const formConfig = await fetch(`${baseUrl}/api/form-config`, { headers: { Cookie: formCookie } });
   assert.equal(formConfig.status, 200);
-  assert.equal((await formConfig.json()).clientName, "Camila Ejemplo");
+  const clientConfig = await formConfig.json();
+  assert.equal(clientConfig.clientName, "Camila Ejemplo");
+  assert.equal(clientConfig.clientRut, undefined);
+  assert.equal(clientConfig.clientPhone, undefined);
 
   const incomplete = await jsonRequest(`${baseUrl}/api/submit`, {
     method: "POST",
@@ -283,6 +316,8 @@ test("validates links, gates setup behind login, and sends a one-time PDF", asyn
   assert.match(receivedMail, /JVBERi0/);
   const pdfText = pdfTextFromMail(receivedMail);
   assert.match(pdfText, /Camila Ejemplo/);
+  assert.match(pdfText, /RUT: 12\.345\.678-5/);
+  assert.match(pdfText, /Tel.fono: \+56912345678/);
   assert.match(pdfText, /tatto/);
   assert.match(pdfText, /Identificador de ficha: [a-f0-9-]{36}/i);
   assert.match(pdfText, /Versi.n del consentimiento: tb-[a-f0-9]{16}/);

@@ -92,7 +92,7 @@ h1 em, h2 em { color: var(--wine); font-weight: 400; }
 .stack-form { display: flex; flex-direction: column; gap: 12px; }
 .stack-form label { margin-top: 4px; font-size: 13px; font-weight: 600; }
 
-input[type="text"], input[type="password"], select, textarea {
+input[type="text"], input[type="password"], input[type="tel"], select, textarea {
   width: 100%;
   min-height: 48px;
   padding: 12px 14px;
@@ -154,6 +154,64 @@ input:focus, select:focus, textarea:focus {
 .created-link { display: flex; flex-direction: column; gap: 10px; padding: 17px; background: var(--sage); overflow-wrap: anywhere; }
 .created-link .eyebrow { margin: 0; font-size: 9px; }
 .created-link a { color: var(--wine); font-size: 12px; }
+.share-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.share-actions .button { flex: 1 1 150px; }
+.created-link .share-actions .button-dark { color: #24131a; }
+.optional { font-weight: 400; opacity: .8; }
+
+.admin-page {
+  --surface: #21121f;
+  --ink: #f9ece2;
+  --muted: #e4cdd1;
+  --wine: #f0bf8b;
+  --wine-dark: #f9d3a6;
+  --line: #79515f;
+  --sage: #35212f;
+  background: #160c17;
+  color: var(--ink);
+}
+.admin-background {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  background: #160c17 url("/fondo-formulario.jpg") center / cover no-repeat;
+}
+.admin-background::after {
+  position: absolute;
+  inset: 0;
+  background: rgba(15, 5, 15, .55);
+  content: "";
+}
+.admin-background video { width: 100%; height: 100%; object-fit: cover; }
+.admin-page .site-header,
+.admin-page .admin-main,
+.admin-page .site-footer { position: relative; z-index: 1; }
+.admin-page .site-header,
+.admin-page .site-footer { border-color: rgba(240, 191, 139, .25); }
+.admin-page .login-card,
+.admin-page .panel-card,
+.admin-page .panel-aside {
+  background: rgba(28, 12, 26, .88);
+  border-color: #79515f;
+  box-shadow: 0 18px 55px rgba(0, 0, 0, .3);
+}
+.admin-page .panel-aside p:not(.eyebrow) { color: #e4cdd1; }
+.admin-page .panel-aside .aside-small { border-color: #79515f; }
+.admin-page input,
+.admin-page select { background: #fff8f2; color: #251721; border-color: #d6bbc0; }
+.admin-page .button-dark { background: #edbd8a; color: #24131a; }
+.admin-page .button-dark:hover:not(:disabled) { background: #ffdab1; }
+.admin-page .button-light { background: #35212f; color: #ffe0bb; }
+.admin-page .button-quiet { color: #f8c99a; }
+.admin-page .button-quiet:hover { background: rgba(245, 199, 157, .12); }
+.admin-page .created-link { border: 1px solid #79515f; }
+.admin-page .form-message { color: #ffd1c9; }
+.admin-page .setup-warning { color: #35212f; }
+.admin-page .setup-warning .text-link { color: #784052; }
+.admin-page button:focus-visible,
+.admin-page a:focus-visible,
+.admin-page input:focus-visible,
+.admin-page select:focus-visible { outline: 3px solid #ffe0ae; outline-offset: 3px; }
 
 .form-main { width: min(100% - 32px, 740px); padding-top: 39px; }
 .demo-banner { position: relative; z-index: 2; margin: 0 0 18px; color: #f8e6d7; font-size: 12px; text-align: center; }

@@ -43,6 +43,8 @@ En Resend, coloca la API key solo en `SMTP_PASS`; usa `SMTP_USER=resend`, `SMTP_
 
 El servicio disponible es `tatto`. La profesional ingresa el nombre en el panel para personalizar el enlace. El identificador de ficha se genera aleatoriamente por enlace: no es un identificador permanente de la persona ni permite vincular visitas diferentes sin guardar datos.
 
+En el panel, Catalina también puede ingresar el RUT y teléfono de la clienta de forma opcional. Para WhatsApp, acepta celulares chilenos de nueve dígitos o números internacionales con `+` y código de país. Tras crear el enlace puede copiarlo o abrir WhatsApp; si no indicó teléfono, puede elegir el contacto allí. El RUT y el teléfono se incluyen en el PDF cuando se proporcionan.
+
 Los textos proporcionados por la profesional están en `intake.js`; ella confirmó su aprobación. Antes del uso real, revísalos junto con las prácticas de privacidad aplicables y establece `LEGAL_TEXT_APPROVED=true`. Cambiar el texto genera automáticamente otra versión del consentimiento. La aplicación no garantiza cumplimiento legal. El panel y el servidor bloquean los enlaces y envíos reales mientras falte la configuración.
 
 Si actualizas una instalación anterior, `SERVICES`, `CONSENT_TEXT` y `PRIVACY_NOTICE` ya no controlan este formulario. Configura los valores nuevos indicados arriba y reinicia el servidor. Los enlaces anteriores dejan de funcionar al reiniciar.
@@ -76,7 +78,7 @@ En pantallas móviles, el video de bienvenida cubre toda la pantalla sin bordes 
 
 ## Datos, enlaces y límites operativos
 
-- En producción, Upstash Redis conserva temporalmente el nombre, el servicio y el identificador aleatorio asociados a cada enlace; no guarda las respuestas del formulario. Esos metadatos se eliminan un día después del vencimiento. Los enlaces caducan y se consumen al enviar correctamente. En desarrollo local se usa memoria y los enlaces se pierden al reiniciar.
+- En producción, Upstash Redis conserva temporalmente el nombre, RUT y teléfono opcionales, el servicio y el identificador aleatorio asociados a cada enlace; no guarda las respuestas del formulario. Esos metadatos se eliminan un día después del vencimiento. Los enlaces caducan y se consumen al enviar correctamente. En desarrollo local se usa memoria y los enlaces se pierden al reiniciar.
 - Las respuestas se validan en servidor, se convierten en PDF y se transmiten al correo configurado. No se escriben en disco ni se registran por la aplicación. El proveedor SMTP y el buzón receptor pueden conservar el mensaje y el adjunto; protégelos según corresponda.
 - La clienta mantiene sus respuestas en la página si falla el envío para poder reintentar. No se retienen en el servidor ante el fallo.
 - El token es un secreto de acceso mientras el enlace esté activo. Compártelo solo con la clienta correspondiente y configura los registros del proxy para no retenerlo.

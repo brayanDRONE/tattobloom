@@ -7,6 +7,28 @@ const linkMessage = document.querySelector("#link-message");
 const createLinkButton = document.querySelector("#create-link");
 const setupWarning = document.querySelector("#setup-warning");
 const setupList = document.querySelector("#setup-list");
+const createdLink = document.querySelector("#created-link");
+const output = document.querySelector("#link-output");
+const copyButton = document.querySelector("#copy-link");
+const whatsappLink = document.querySelector("#share-whatsapp");
+const adminVideo = document.querySelector("#admin-video");
+const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+let ready = false;
+
+async function updateBackground() {
+  if (reducedMotion.matches) {
+    adminVideo.pause();
+    return;
+  }
+  try {
+    await adminVideo.play();
+  } catch {
+    console.warn("No se pudo reproducir el video de fondo.");
+  }
+}
+
+reducedMotion.addEventListener("change", updateBackground);
+updateBackground();
 
 async function request(url, options) {
   const response = await fetch(url, {
@@ -23,6 +45,12 @@ function showLogin(message = "") {
   loginView.classList.remove("hidden");
   dashboardView.classList.add("hidden");
   loginMessage.textContent = message;
+  linkForm.reset();
+  linkMessage.textContent = "";
+  createdLink.classList.add("hidden");
+  output.removeAttribute("href");
+  output.textContent = "";
+  whatsappLink.removeAttribute("href");
 }
 
 function setReadiness(config) {
@@ -30,6 +58,7 @@ function setReadiness(config) {
     adminPassword: "Contraseña de panel segura (mínimo 12 caracteres).",
     appSecret: "Secreto de aplicación aleatorio (mínimo 32 caracteres).",
     publicUrl: "URL pública configurada (HTTPS en producción).",
+    storage: "Upstash Redis configurado para conservar enlaces.",
     services: "Servicios reales configurados.",
     linkExpiry: "Vencimiento de enlace entre 1 y 30 días.",
     legalApproval: "Confirmar en la configuración la aprobación de los textos de consentimiento y tratamiento de datos.",
@@ -43,7 +72,8 @@ function setReadiness(config) {
     item.textContent = labels[key];
     return item;
   }));
-  createLinkButton.disabled = missing.length > 0;
+  ready = missing.length === 0;
+  createLinkButton.disabled = !ready;
 }
 
 async function loadDashboard() {
@@ -79,37 +109,48 @@ loginForm.addEventListener("submit", async (event) => {
   }
 });
 
+linkForm.addEventListener("input", () => {
+  createdLink.classList.add("hidden");
+});
+
 linkForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   linkMessage.textContent = "";
+  const details = {
+    clientName: document.querySelector("#client-name").value,
+    clientRut: document.querySelector("#client-rut").value,
+    clientPhone: document.querySelector("#client-phone").value,
+    service: document.querySelector("#service").value
+  };
+  const fields = linkForm.querySelectorAll("input, select");
+  fields.forEach((field) => { field.disabled = true; });
   createLinkButton.disabled = true;
-  document.querySelector("#created-link").classList.add("hidden");
+  createdLink.classList.add("hidden");
+  copyButton.textContent = "Copiar enlace";
   try {
     const data = await request("/api/admin/links", {
       method: "POST",
-      body: JSON.stringify({
-        clientName: document.querySelector("#client-name").value,
-        service: document.querySelector("#service").value
-      })
+      body: JSON.stringify(details)
     });
-    const output = document.querySelector("#link-output");
     output.href = data.url;
     output.textContent = data.url;
-    document.querySelector("#created-link").classList.remove("hidden");
+    const message = `Hola, te comparto el enlace para completar tu formulario: ${data.url}`;
+    whatsappLink.href = `https://wa.me/${data.whatsappNumber}?text=${encodeURIComponent(message)}`;
+    createdLink.classList.remove("hidden");
   } catch (error) {
     linkMessage.textContent = error.message;
   } finally {
-    createLinkButton.disabled = false;
+    fields.forEach((field) => { field.disabled = false; });
+    createLinkButton.disabled = !ready;
   }
 });
 
-document.querySelector("#copy-link").addEventListener("click", async () => {
-  const button = document.querySelector("#copy-link");
+copyButton.addEventListener("click", async () => {
   try {
-    await navigator.clipboard.writeText(document.querySelector("#link-output").href);
-    button.textContent = "Enlace copiado";
+    await navigator.clipboard.writeText(output.href);
+    copyButton.textContent = "Enlace copiado";
   } catch {
-    button.textContent = "Selecciona y copia el enlace";
+    copyButton.textContent = "Selecciona y copia el enlace";
   }
 });
 
