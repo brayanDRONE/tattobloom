@@ -5,15 +5,12 @@ const loginMessage = document.querySelector("#login-message");
 const linkForm = document.querySelector("#link-form");
 const linkMessage = document.querySelector("#link-message");
 const createLinkButton = document.querySelector("#create-link");
-const setupWarning = document.querySelector("#setup-warning");
-const setupList = document.querySelector("#setup-list");
 const createdLink = document.querySelector("#created-link");
 const output = document.querySelector("#link-output");
 const copyButton = document.querySelector("#copy-link");
 const whatsappLink = document.querySelector("#share-whatsapp");
 const adminVideo = document.querySelector("#admin-video");
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-let ready = false;
 
 async function updateBackground() {
   if (reducedMotion.matches) {
@@ -53,29 +50,6 @@ function showLogin(message = "") {
   whatsappLink.removeAttribute("href");
 }
 
-function setReadiness(config) {
-  const labels = {
-    adminPassword: "Contraseña de panel segura (mínimo 12 caracteres).",
-    appSecret: "Secreto de aplicación aleatorio (mínimo 32 caracteres).",
-    publicUrl: "URL pública configurada (HTTPS en producción).",
-    storage: "Upstash Redis configurado para conservar enlaces.",
-    services: "Servicios reales configurados.",
-    linkExpiry: "Vencimiento de enlace entre 1 y 30 días.",
-    legalApproval: "Confirmar en la configuración la aprobación de los textos de consentimiento y tratamiento de datos.",
-    email: "Resend y correo destinatario configurados.",
-    brand: "Nombre de marca configurado."
-  };
-  const missing = Object.entries(config.readiness.checks).filter(([, ready]) => !ready);
-  setupWarning.classList.toggle("hidden", missing.length === 0);
-  setupList.replaceChildren(...missing.map(([key]) => {
-    const item = document.createElement("li");
-    item.textContent = labels[key];
-    return item;
-  }));
-  ready = missing.length === 0;
-  createLinkButton.disabled = !ready;
-}
-
 async function loadDashboard() {
   try {
     const config = await request("/api/admin/config");
@@ -89,7 +63,6 @@ async function loadDashboard() {
       option.textContent = service;
       return option;
     }));
-    setReadiness(config);
   } catch (error) {
     if (error.message.includes("Inicia sesión")) return showLogin();
     showLogin(error.message);
@@ -141,7 +114,7 @@ linkForm.addEventListener("submit", async (event) => {
     linkMessage.textContent = error.message;
   } finally {
     fields.forEach((field) => { field.disabled = false; });
-    createLinkButton.disabled = !ready;
+    createLinkButton.disabled = false;
   }
 });
 

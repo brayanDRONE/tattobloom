@@ -9,7 +9,6 @@
   --rose: #d7b6ac;
   --sage: #e8ece5;
   --line: #e6dfd8;
-  --warning: #fff4e8;
   --serif: Georgia, "Times New Roman", serif;
   --sans: "Avenir Next", Avenir, "Segoe UI", sans-serif;
 }
@@ -137,19 +136,9 @@ input:focus, select:focus, textarea:focus {
 .dashboard { padding-bottom: 10px; }
 .dashboard-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; margin-bottom: 35px; }
 .dashboard-heading .intro { max-width: 500px; margin-bottom: 0; }
-.dashboard-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(250px, .75fr); gap: 25px; }
-.panel-card, .panel-aside { padding: 30px; border: 1px solid var(--line); border-radius: 4px; }
-.panel-card { background: var(--surface); }
-.panel-aside { background: var(--sage); }
-.panel-aside h2 { font-family: var(--serif); font-size: 30px; font-weight: 400; line-height: 1.25; }
-.panel-aside p:not(.eyebrow) { color: #615b5d; font-size: 13px; line-height: 1.8; }
-.panel-aside .aside-small { margin-top: 24px; padding-top: 18px; border-top: 1px solid rgba(80, 90, 75, .17); font-size: 11px !important; }
-.aside-icon { margin-bottom: 18px; color: var(--wine); font-size: 28px; }
+.dashboard-grid { max-width: 650px; }
+.panel-card { padding: 30px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); }
 .field-note { margin: 1px 0 4px; color: var(--muted); font-size: 12px; }
-.setup-warning { margin: 0 0 24px; padding: 21px 24px; border: 1px solid #e8d4bc; border-radius: 4px; background: var(--warning); }
-.setup-warning strong { font-family: var(--serif); font-size: 19px; font-weight: 400; }
-.setup-warning p { margin: 5px 0 10px; color: #665449; font-size: 13px; }
-.setup-warning ul { margin: 8px 0 15px; padding-left: 20px; color: #665449; font-size: 12px; }
 .text-link { color: var(--wine); font-size: 13px; font-weight: 650; text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .created-link { display: flex; flex-direction: column; gap: 10px; padding: 17px; background: var(--sage); overflow-wrap: anywhere; }
 .created-link .eyebrow { margin: 0; font-size: 9px; }
@@ -189,14 +178,11 @@ input:focus, select:focus, textarea:focus {
 .admin-page .site-header,
 .admin-page .site-footer { border-color: rgba(240, 191, 139, .25); }
 .admin-page .login-card,
-.admin-page .panel-card,
-.admin-page .panel-aside {
+.admin-page .panel-card {
   background: rgba(28, 12, 26, .88);
   border-color: #79515f;
   box-shadow: 0 18px 55px rgba(0, 0, 0, .3);
 }
-.admin-page .panel-aside p:not(.eyebrow) { color: #e4cdd1; }
-.admin-page .panel-aside .aside-small { border-color: #79515f; }
 .admin-page input,
 .admin-page select { background: #fff8f2; color: #251721; border-color: #d6bbc0; }
 .admin-page .button-dark { background: #edbd8a; color: #24131a; }
@@ -206,8 +192,6 @@ input:focus, select:focus, textarea:focus {
 .admin-page .button-quiet:hover { background: rgba(245, 199, 157, .12); }
 .admin-page .created-link { border: 1px solid #79515f; }
 .admin-page .form-message { color: #ffd1c9; }
-.admin-page .setup-warning { color: #35212f; }
-.admin-page .setup-warning .text-link { color: #784052; }
 .admin-page button:focus-visible,
 .admin-page a:focus-visible,
 .admin-page input:focus-visible,
@@ -276,8 +260,7 @@ input:focus, select:focus, textarea:focus {
   .login-card { padding: 33px 25px 27px; }
   .dashboard-heading { display: block; }
   .dashboard-heading .button { margin-top: 18px; }
-  .dashboard-grid { grid-template-columns: 1fr; }
-  .panel-card, .panel-aside { padding: 23px; }
+  .panel-card { padding: 23px; }
   .form-main { width: calc(100% - 22px); padding: 20px 0 40px; }
   .form-shell { padding: 28px 20px 25px; }
   .client-intro h1 { font-size: 37px; }
