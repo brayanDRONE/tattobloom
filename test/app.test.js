@@ -338,6 +338,7 @@ test("blocks real links until legal texts are approved", async () => {
       LEGAL_TEXT_APPROVED: "false"
     }
   });
+
   try {
     await waitForApp(url);
     const login = await fetch(`${url}/api/admin/login`, {
@@ -354,6 +355,34 @@ test("blocks real links until legal texts are approved", async () => {
       body: JSON.stringify({ clientName: "Camila Ejemplo", service: "tatto" })
     });
     assert.equal(link.response.status, 503);
+  } finally {
+    child.kill();
+  }
+});
+
+test("requires Upstash Redis for production state", async () => {
+  const port = await unusedPort();
+  const url = `http://127.0.0.1:${port}`;
+  const child = spawn(process.execPath, [path.join(__dirname, "..", "server.js")], {
+    cwd: path.join(__dirname, ".."),
+    stdio: "ignore",
+    env: {
+      ...process.env,
+      NODE_ENV: "production",
+      PORT: String(port),
+      PUBLIC_BASE_URL: "https://tattobloom.example",
+      UPSTASH_REDIS_REST_URL: "",
+      UPSTASH_REDIS_REST_TOKEN: ""
+    }
+  });
+  try {
+    await waitForApp(url);
+    const login = await jsonRequest(`${url}/api/admin/login`, {
+      method: "POST",
+      body: JSON.stringify({ password: "test-password-long-enough" })
+    });
+    assert.equal(login.response.status, 503);
+    assert.match(login.data.error, /Upstash Redis/);
   } finally {
     child.kill();
   }

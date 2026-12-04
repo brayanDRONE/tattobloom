@@ -7,6 +7,7 @@ Aplicación web independiente para recopilar antecedentes antes de un tatuaje, o
 ## Requisitos
 
 - Node.js 20 o posterior.
+- Upstash Redis para almacenar temporalmente los enlaces en Vercel.
 - Una cuenta de Resend con una API key, un dominio remitente verificado y una dirección profesional receptora.
 - Un proveedor de despliegue que permita variables de entorno y HTTPS.
 
@@ -30,6 +31,7 @@ Configura estas variables:
 | `ADMIN_PASSWORD` | Contraseña exclusiva del panel; mínimo 12 caracteres. |
 | `APP_SECRET` | Secreto aleatorio de al menos 32 caracteres para firmar la sesión del panel. |
 | `PUBLIC_BASE_URL` | URL base exacta de la aplicación; en producción debe usar HTTPS. |
+| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Credenciales REST de Upstash Redis, necesarias en producción para conservar enlaces y limitar intentos entre ejecuciones. |
 | `BRAND_NAME` | Nombre público. Actualmente: `tattoo bloom`. |
 | `LINK_TTL_DAYS` | Duración de enlaces en días, de 1 a 30; por defecto 7. |
 | `LEGAL_TEXT_APPROVED` | `true` para habilitar los textos de consentimiento y tratamiento de datos proporcionados y aprobados por la profesional. |
@@ -37,11 +39,11 @@ Configura estas variables:
 | `EMAIL_FROM`, `EMAIL_TO` | Dirección remitente autorizada y correo profesional receptor. |
 | `PORT`, `NODE_ENV` | Puerto (por defecto 3000) y entorno; usa `NODE_ENV=production` al desplegar. |
 
-En Resend, verifica un dominio remitente y crea una API key. Coloca la clave solo en `SMTP_PASS`, una dirección de ese dominio en `EMAIL_FROM` y el correo de la dueña en `EMAIL_TO`. Consulta la [documentación SMTP de Resend](https://resend.com/docs/send-with-smtp). El puerto 465 con `SMTP_SECURE=true` utiliza TLS implícito. Si se configura STARTTLS, en producción la conexión exige TLS.
+En Resend, coloca la API key solo en `SMTP_PASS`; usa `SMTP_USER=resend`, `SMTP_HOST=smtp.resend.com`, `SMTP_PORT=465` y `SMTP_SECURE=true`. Configura `EMAIL_FROM` y `EMAIL_TO` por separado. El remitente `onboarding@resend.dev` sirve para pruebas limitadas a la dirección autorizada por Resend; para uso real verifica un dominio y usa un remitente de ese dominio. Consulta la [documentación SMTP de Resend](https://resend.com/docs/send-with-smtp). El puerto 465 con `SMTP_SECURE=true` utiliza TLS implícito. Si se configura STARTTLS, en producción la conexión exige TLS.
 
 El servicio disponible es `tatto`. La profesional ingresa el nombre en el panel para personalizar el enlace. El identificador de ficha se genera aleatoriamente por enlace: no es un identificador permanente de la persona ni permite vincular visitas diferentes sin guardar datos.
 
-Los textos proporcionados por la profesional están en `intake.js`; ella confirmó su aprobación. Antes del uso real, revísalos junto con las prácticas de privacidad aplicables y establece `LEGAL_TEXT_APPROVED=true`. Cambiar el texto genera automáticamente otra versión del consentimiento. La aplicación no garantiza cumplimiento legal. El correo receptor, el dominio y la API key de Resend siguen pendientes de configuración. El panel y el servidor bloquean los enlaces y envíos reales mientras falte la configuración.
+Los textos proporcionados por la profesional están en `intake.js`; ella confirmó su aprobación. Antes del uso real, revísalos junto con las prácticas de privacidad aplicables y establece `LEGAL_TEXT_APPROVED=true`. Cambiar el texto genera automáticamente otra versión del consentimiento. La aplicación no garantiza cumplimiento legal. El panel y el servidor bloquean los enlaces y envíos reales mientras falte la configuración.
 
 Si actualizas una instalación anterior, `SERVICES`, `CONSENT_TEXT` y `PRIVACY_NOTICE` ya no controlan este formulario. Configura los valores nuevos indicados arriba y reinicia el servidor. Los enlaces anteriores dejan de funcionar al reiniciar.
 
@@ -63,18 +65,18 @@ La bienvenida muestra `public\fondo-bienvenida-ida-vuelta.mp4`, generado a parti
 
 En pantallas móviles, el video de bienvenida cubre toda la pantalla sin bordes difuminados. Según la proporción del dispositivo, se recortan sus bordes.
 
-## Despliegue
+## Despliegue en Vercel
 
-1. Publica el proyecto en un servicio Node.js compatible con Node 20 o posterior; instala dependencias con `npm ci` cuando el `package-lock.json` esté disponible.
-2. Carga todas las variables de entorno directamente en el administrador de secretos del proveedor, no en el frontend ni en el repositorio. Usa un secreto aleatorio nuevo y una contraseña fuerte.
-3. Configura `NODE_ENV=production`, `PUBLIC_BASE_URL` con el dominio HTTPS real, Resend/TLS, remitente, destinatario y la confirmación de aprobación de los textos.
-4. Inicia con `npm start` y configura el proxy del proveedor para redirigir tráfico HTTPS al puerto de la aplicación.
-5. Excluye las rutas `/form/*` de analítica y evita que el proxy, CDN, APM o proveedor de logs conserve los tokens de esas URL. Nunca registres cuerpos de solicitudes, cookies ni respuestas.
-6. Comprueba el HTTPS, la protección del panel, el destinatario y la recepción del PDF con datos de prueba antes del uso profesional.
+1. Importa este repositorio en Vercel y selecciona el preset **Express**. La aplicación se despliega como una función de Vercel y no requiere comando de build.
+2. Desde el Marketplace de Vercel, agrega **Upstash for Redis** al proyecto y crea o conecta una base Redis. La integración configura `UPSTASH_REDIS_REST_URL` y `UPSTASH_REDIS_REST_TOKEN`.
+3. En **Settings → Environment Variables**, configura las variables requeridas de la tabla anterior. Para Resend usa su API key únicamente en `SMTP_PASS`; no la pegues en el código ni en GitHub. Establece `PUBLIC_BASE_URL` en el dominio HTTPS de producción.
+4. Genera un valor único y aleatorio para `APP_SECRET` y establece una contraseña fuerte para `ADMIN_PASSWORD`. Marca `LEGAL_TEXT_APPROVED=true` solo después de confirmar los textos.
+5. Redepliega tras agregar o cambiar variables de entorno. Prueba el panel, la creación/expiración de enlaces y la recepción de PDF con datos ficticios antes del uso profesional.
+6. Excluye las rutas `/form/*` de analítica y evita que cualquier proveedor de logs conserve los tokens de esas URL. Nunca registres cuerpos de solicitudes, cookies ni respuestas.
 
 ## Datos, enlaces y límites operativos
 
-- No hay base de datos. El token aleatorio de un enlace no contiene el nombre, el servicio ni las respuestas; esos metadatos se mantienen temporalmente en memoria. Los enlaces dejan de funcionar al reiniciar el proceso, caducan y se consumen al enviar correctamente.
+- En producción, Upstash Redis conserva temporalmente el nombre, el servicio y el identificador aleatorio asociados a cada enlace; no guarda las respuestas del formulario. Esos metadatos se eliminan un día después del vencimiento. Los enlaces caducan y se consumen al enviar correctamente. En desarrollo local se usa memoria y los enlaces se pierden al reiniciar.
 - Las respuestas se validan en servidor, se convierten en PDF y se transmiten al correo configurado. No se escriben en disco ni se registran por la aplicación. El proveedor SMTP y el buzón receptor pueden conservar el mensaje y el adjunto; protégelos según corresponda.
 - La clienta mantiene sus respuestas en la página si falla el envío para poder reintentar. No se retienen en el servidor ante el fallo.
 - El token es un secreto de acceso mientras el enlace esté activo. Compártelo solo con la clienta correspondiente y configura los registros del proxy para no retenerlo.

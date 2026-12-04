@@ -5,6 +5,7 @@ const path = require("node:path");
 const express = require("express");
 const helmet = require("helmet");
 const nodemailer = require("nodemailer");
+const { Redis } = require("@upstash/redis");
 const PDFDocument = require("pdfkit");
 const { introduction, sections, consentSections, privacySection, consentAcceptance, privacyAcceptance, registrationText } = require("./intake");
 
@@ -13,6 +14,12 @@ const port = Number(process.env.PORT) || 3000;
 const isProduction = process.env.NODE_ENV === "production";
 const root = __dirname;
 const services = ["tatto"];
+const redis = process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN
+  ? new Redis({
+      url: process.env.UPSTASH_REDIS_REST_URL,
+      token: process.env.UPSTASH_REDIS_REST_TOKEN
+    })
+  : null;
 const consentVersion = `tb-${crypto.createHash("sha256")
   .update(JSON.stringify({ introduction, consentSections, privacySection, consentAcceptance, privacyAcceptance, registrationText }))
   .digest("hex").slice(0, 16)}`;
@@ -54,6 +61,7 @@ function readiness() {
     adminPassword: isSet(process.env.ADMIN_PASSWORD) && process.env.ADMIN_PASSWORD.length >= 12,
     appSecret: isSet(process.env.APP_SECRET) && process.env.APP_SECRET.length >= 32,
     publicUrl: Boolean(configuredUrl),
+    storage: !isProduction || Boolean(redis),
     services: services.length > 0 && services.every((service) => !service.startsWith("PENDIENTE:")),
     linkExpiry: Number.isInteger(ttlDays) && ttlDays >= 1 && ttlDays <= 30,
     legalApproval: process.env.LEGAL_TEXT_APPROVED === "true",
@@ -113,7 +121,106 @@ function findToken(request) {
   const rawToken = readCookie(request, "form_token");
   if (!rawToken) return null;
   const key = crypto.createHash("sha256").update(rawToken).digest("hex");
-  return { rawToken, key, record: tokens.get(key) };
+  return { key };
+}
+
+function stateKey(key) {
+  return `tattobloom:${key}`;
+}
+
+function loginKey(ip) {
+  const hash = crypto.createHash("sha256").update(ip).digest("hex");
+  return stateKey(`login:${hash}`);
+}
+
+function requireStateStorage() {
+  if (isProduction && !redis) {
+    throw makeError("Configura Upstash Redis para habilitar el almacenamiento en Vercel.", 503);
+  }
+}
+
+async function getToken(key) {
+  requireStateStorage();
+  return redis ? redis.get(stateKey(`token:${key}`)) : tokens.get(key) || null;
+}
+
+async function setToken(key, record) {
+  requireStateStorage();
+  if (redis) {
+    const remainingSeconds = Math.max(1, Math.ceil((record.expiresAt - Date.now()) / 1000));
+    await redis.set(stateKey(`token:${key}`), record, { ex: remainingSeconds + 24 * 60 * 60 });
+    return;
+  }
+  tokens.set(key, record);
+}
+
+async function deleteToken(key) {
+  requireStateStorage();
+  if (redis) {
+    await redis.del(stateKey(`token:${key}`));
+    return;
+  }
+  tokens.delete(key);
+}
+
+async function getLoginAttempts(ip) {
+  requireStateStorage();
+  if (redis) return Number(await redis.get(loginKey(ip))) || 0;
+  const attempts = loginAttempts.get(ip);
+  if (!attempts || attempts.resetAt <= Date.now()) return 0;
+  return attempts.count;
+}
+
+async function recordLoginFailure(ip) {
+  requireStateStorage();
+  if (redis) {
+    const key = loginKey(ip);
+    return redis.eval(
+      "local count = redis.call('incr', KEYS[1]); if count == 1 then redis.call('expire', KEYS[1], ARGV[1]); end; return count",
+      [key],
+      [15 * 60]
+    );
+  }
+  const now = Date.now();
+  const attempts = loginAttempts.get(ip);
+  const next = !attempts || attempts.resetAt <= now
+    ? { count: 1, resetAt: now + 15 * 60 * 1000 }
+    : { ...attempts, count: attempts.count + 1 };
+  loginAttempts.set(ip, next);
+  return next.count;
+}
+
+async function clearLoginAttempts(ip) {
+  requireStateStorage();
+  if (redis) {
+    await redis.del(loginKey(ip));
+    return;
+  }
+  loginAttempts.delete(ip);
+}
+
+async function claimSubmission(key, record) {
+  requireStateStorage();
+  if (redis) {
+    const lockToken = crypto.randomBytes(16).toString("hex");
+    const result = await redis.set(stateKey(`sending:${key}`), lockToken, { nx: true, ex: 120 });
+    return result === "OK" ? lockToken : null;
+  }
+  if (record.sending) return null;
+  record.sending = true;
+  return "local";
+}
+
+async function releaseSubmission(key, record, lockToken) {
+  if (redis) {
+    await redis.eval(
+      "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end",
+      [stateKey(`sending:${key}`)],
+      [lockToken]
+    );
+    return;
+  }
+  record.sending = false;
 }
 
 function expireOldTokens() {
@@ -127,6 +234,10 @@ function makeError(message, status = 400) {
   const error = new Error(message);
   error.status = status;
   return error;
+}
+
+function asyncRoute(handler) {
+  return (request, response, next) => Promise.resolve(handler(request, response, next)).catch(next);
 }
 
 function validateAnswers(body) {
@@ -265,10 +376,10 @@ app.use(express.static(path.join(root, "public"), { etag: false, lastModified: f
 app.get("/", (_request, response) => response.redirect("/admin"));
 app.get("/admin", (_request, response) => response.sendFile(path.join(root, "public", "admin.html")));
 app.get("/demo", (_request, response) => response.sendFile(path.join(root, "public", "form.html")));
-app.get("/form/:token", (request, response) => {
+app.get("/form/:token", asyncRoute(async (request, response) => {
   expireOldTokens();
   const key = crypto.createHash("sha256").update(request.params.token).digest("hex");
-  const record = tokens.get(key);
+  const record = await getToken(key);
   if (!record) return response.redirect("/form?status=invalid");
   if (record.expiresAt <= Date.now()) return response.redirect("/form?status=expired");
   response.cookie("form_token", request.params.token, {
@@ -279,27 +390,22 @@ app.get("/form/:token", (request, response) => {
     maxAge: Math.max(1000, record.expiresAt - Date.now())
   });
   response.redirect("/form");
-});
+}));
 app.get("/form", (_request, response) => response.sendFile(path.join(root, "public", "form.html")));
 
-app.post("/api/admin/login", (request, response) => {
-  const now = Date.now();
+app.post("/api/admin/login", asyncRoute(async (request, response) => {
   const ip = request.ip;
-  const attempts = loginAttempts.get(ip) || { count: 0, resetAt: now + 15 * 60 * 1000 };
-  if (attempts.resetAt <= now) {
-    attempts.count = 0;
-    attempts.resetAt = now + 15 * 60 * 1000;
+  if (await getLoginAttempts(ip) >= 5) {
+    return response.status(429).json({ error: "Demasiados intentos. Prueba nuevamente en 15 minutos." });
   }
-  if (attempts.count >= 5) return response.status(429).json({ error: "Demasiados intentos. Prueba nuevamente en 15 minutos." });
   const supplied = typeof request.body?.password === "string" ? request.body.password : "";
   const expected = process.env.ADMIN_PASSWORD || "";
   const valid = expected.length > 0 && supplied.length <= 256 && safeEqual(supplied, expected);
   if (!valid) {
-    attempts.count += 1;
-    loginAttempts.set(ip, attempts);
+    await recordLoginFailure(ip);
     return response.status(401).json({ error: "La contraseña no es correcta." });
   }
-  loginAttempts.delete(ip);
+  await clearLoginAttempts(ip);
   const payload = `${Date.now() + 8 * 60 * 60 * 1000}.${crypto.randomBytes(16).toString("base64url")}`;
   let signature;
   try {
@@ -315,7 +421,7 @@ app.post("/api/admin/login", (request, response) => {
     maxAge: 8 * 60 * 60 * 1000
   });
   response.json({ ok: true });
-});
+}));
 
 app.post("/api/admin/logout", requireAdmin, (_request, response) => {
   response.clearCookie("admin_session", { httpOnly: true, sameSite: "strict", secure: isProduction, path: "/" });
@@ -331,7 +437,7 @@ app.get("/api/admin/config", requireAdmin, (_request, response) => {
   });
 });
 
-app.post("/api/admin/links", requireAdmin, (request, response) => {
+app.post("/api/admin/links", requireAdmin, asyncRoute(async (request, response) => {
   if (!readiness().ready) {
     return response.status(503).json({ error: "Completa primero la configuración pendiente antes de crear enlaces para clientas." });
   }
@@ -350,11 +456,11 @@ app.post("/api/admin/links", requireAdmin, (request, response) => {
   const token = crypto.randomBytes(32).toString("base64url");
   const key = crypto.createHash("sha256").update(token).digest("hex");
   const expiresAt = Date.now() + ttlDays * 24 * 60 * 60 * 1000;
-  tokens.set(key, { clientName, clientId: crypto.randomUUID(), service, expiresAt, sending: false });
+  await setToken(key, { clientName, clientId: crypto.randomUUID(), service, expiresAt, sending: false });
   response.json({ url: `${configuredUrl}/form/${token}`, expiresAt: new Date(expiresAt).toISOString() });
-});
+}));
 
-app.get("/api/form-config", (request, response) => {
+app.get("/api/form-config", asyncRoute(async (request, response) => {
   const status = request.query.status;
   if (status === "invalid" || status === "expired") {
     return response.status(status === "expired" ? 410 : 404).json({
@@ -362,14 +468,16 @@ app.get("/api/form-config", (request, response) => {
     });
   }
   const token = findToken(request);
-  if (!token?.record) return response.status(404).json({ error: "Este enlace no es válido o ya fue utilizado." });
-  if (token.record.expiresAt <= Date.now()) {
+  if (!token) return response.status(404).json({ error: "Este enlace no es válido o ya fue utilizado." });
+  const record = await getToken(token.key);
+  if (!record) return response.status(404).json({ error: "Este enlace no es válido o ya fue utilizado." });
+  if (record.expiresAt <= Date.now()) {
     return response.status(410).json({ error: "Este enlace venció. Pide a la profesional que te envíe uno nuevo." });
   }
   response.json({
     brand: process.env.BRAND_NAME || "PENDIENTE: configurar nombre profesional",
-    clientName: token.record.clientName,
-    service: token.record.service,
+    clientName: record.clientName,
+    service: record.service,
     introduction,
     sections,
     consentSections,
@@ -381,7 +489,7 @@ app.get("/api/form-config", (request, response) => {
     demo: false,
     canSubmit: readiness().ready
   });
-});
+}));
 
 app.get("/api/demo-config", (_request, response) => {
   response.json({
@@ -401,12 +509,13 @@ app.get("/api/demo-config", (_request, response) => {
   });
 });
 
-app.post("/api/submit", async (request, response) => {
+app.post("/api/submit", asyncRoute(async (request, response) => {
   const token = findToken(request);
-  if (!token?.record) return response.status(404).json({ error: "Este enlace no es válido o ya fue utilizado. Solicita uno nuevo." });
-  if (token.record.expiresAt <= Date.now()) return response.status(410).json({ error: "Este enlace venció. Pide a la profesional que te envíe uno nuevo." });
+  if (!token) return response.status(404).json({ error: "Este enlace no es válido o ya fue utilizado. Solicita uno nuevo." });
+  const record = await getToken(token.key);
+  if (!record) return response.status(404).json({ error: "Este enlace no es válido o ya fue utilizado. Solicita uno nuevo." });
+  if (record.expiresAt <= Date.now()) return response.status(410).json({ error: "Este enlace venció. Pide a la profesional que te envíe uno nuevo." });
   if (!readiness().ready) return response.status(503).json({ error: "El formulario aún no está habilitado porque la configuración profesional está pendiente." });
-  if (token.record.sending) return response.status(409).json({ error: "El envío ya está en curso. Espera un momento antes de volver a intentarlo." });
 
   let body;
   try {
@@ -415,10 +524,11 @@ app.post("/api/submit", async (request, response) => {
     return response.status(error.status || 400).json({ error: error.message });
   }
 
-  token.record.sending = true;
+  const lockToken = await claimSubmission(token.key, record);
+  if (!lockToken) return response.status(409).json({ error: "El envío ya está en curso. Espera un momento antes de volver a intentarlo." });
   try {
     const receivedAt = new Date();
-    const pdf = await buildPdf(token.record, body, receivedAt);
+    const pdf = await buildPdf(record, body, receivedAt);
     await transport().sendMail({
       from: process.env.EMAIL_FROM,
       to: process.env.EMAIL_TO,
@@ -426,20 +536,31 @@ app.post("/api/submit", async (request, response) => {
       text: "Se adjunta el formulario de admisión y consentimiento. El archivo contiene información sensible; guárdalo y compártelo con cuidado.",
       attachments: [{ filename: "admision-y-consentimiento.pdf", content: pdf, contentType: "application/pdf" }]
     });
-    tokens.delete(token.key);
-    response.clearCookie("form_token", { httpOnly: true, sameSite: "strict", secure: isProduction, path: "/api" });
-    response.json({ ok: true });
   } catch {
     console.error("No se pudo generar o enviar el PDF del formulario.");
-    token.record.sending = false;
+    await releaseSubmission(token.key, record, lockToken);
     response.status(502).json({ error: "No pudimos enviar el formulario por correo. Tus respuestas siguen en esta pantalla; vuelve a intentarlo en unos minutos." });
+    return;
   }
-});
+  await deleteToken(token.key);
+  await releaseSubmission(token.key, record, lockToken);
+  response.clearCookie("form_token", { httpOnly: true, sameSite: "strict", secure: isProduction, path: "/api" });
+  response.json({ ok: true });
+}));
 
 app.use((error, _request, response, _next) => {
   if (response.headersSent) return;
-  const status = error.status === 413 ? 413 : 400;
-  response.status(status).json({ error: status === 413 ? "La solicitud es demasiado grande." : "No pudimos procesar la solicitud. Verifica los datos e inténtalo nuevamente." });
+  const isClientError = Number.isInteger(error.status) && error.status >= 400 && error.status < 500;
+  const status = error.status === 503 ? 503 : isClientError ? error.status : 500;
+  if (status >= 500) console.error("No se pudo procesar la solicitud.");
+  const message = status === 413
+    ? "La solicitud es demasiado grande."
+    : status === 503
+      ? error.message
+      : status === 500
+        ? "Ocurrió un error interno. Inténtalo nuevamente."
+        : "No pudimos procesar la solicitud. Verifica los datos e inténtalo nuevamente.";
+  response.status(status).json({ error: message });
 });
 
 if (require.main === module) {
@@ -448,4 +569,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { buildPdf };
+module.exports = app;
