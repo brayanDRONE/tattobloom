@@ -42,18 +42,17 @@ function isSet(value) {
   return Boolean(value && !value.startsWith("CAMBIAR_") && !value.startsWith("PENDIENTE:"));
 }
 
-function emailReady() {
+function emailChecks() {
   const smtpPort = Number(process.env.SMTP_PORT);
-  return Boolean(
-    process.env.SMTP_HOST &&
-    Number.isInteger(smtpPort) &&
-    smtpPort > 0 &&
-    process.env.SMTP_USER &&
-    process.env.SMTP_PASS &&
-    process.env.EMAIL_FROM &&
-    process.env.EMAIL_TO &&
-    (process.env.SMTP_SECURE === "true" || process.env.SMTP_SECURE === "false")
-  );
+  return {
+    SMTP_HOST: Boolean(process.env.SMTP_HOST),
+    SMTP_PORT: Number.isInteger(smtpPort) && smtpPort > 0,
+    SMTP_USER: Boolean(process.env.SMTP_USER),
+    SMTP_PASS: Boolean(process.env.SMTP_PASS),
+    EMAIL_FROM: Boolean(process.env.EMAIL_FROM),
+    EMAIL_TO: Boolean(process.env.EMAIL_TO),
+    SMTP_SECURE: process.env.SMTP_SECURE === "true" || process.env.SMTP_SECURE === "false"
+  };
 }
 
 function readiness() {
@@ -65,7 +64,7 @@ function readiness() {
     services: services.length > 0 && services.every((service) => !service.startsWith("PENDIENTE:")),
     linkExpiry: Number.isInteger(ttlDays) && ttlDays >= 1 && ttlDays <= 30,
     legalApproval: process.env.LEGAL_TEXT_APPROVED === "true",
-    email: emailReady(),
+    email: Object.values(emailChecks()).every(Boolean),
     brand: isSet(process.env.BRAND_NAME)
   };
   if (isProduction && configuredUrl && new URL(configuredUrl).protocol !== "https:") {
@@ -452,8 +451,23 @@ app.get("/api/admin/config", requireAdmin, (_request, response) => {
 });
 
 app.post("/api/admin/links", requireAdmin, asyncRoute(async (request, response) => {
-  if (!readiness().ready) {
-    return response.status(503).json({ error: "Completa primero la configuración pendiente antes de crear enlaces para clientas." });
+  const { checks, ready } = readiness();
+  if (!ready) {
+    const labels = {
+      adminPassword: "ADMIN_PASSWORD",
+      appSecret: "APP_SECRET",
+      publicUrl: "PUBLIC_BASE_URL",
+      storage: "UPSTASH_REDIS_REST_URL y UPSTASH_REDIS_REST_TOKEN",
+      services: "servicios",
+      linkExpiry: "LINK_TTL_DAYS",
+      legalApproval: "LEGAL_TEXT_APPROVED",
+      brand: "BRAND_NAME"
+    };
+    const missing = Object.entries(checks).filter(([, valid]) => !valid)
+      .flatMap(([key]) => key === "email"
+        ? Object.entries(emailChecks()).filter(([, valid]) => !valid).map(([name]) => name)
+        : [labels[key]]);
+    return response.status(503).json({ error: `Revisa la configuración pendiente en Vercel: ${missing.join(", ")}.` });
   }
   const clientName = typeof request.body?.clientName === "string" ? request.body.clientName.trim() : "";
   const clientRut = request.body?.clientRut;

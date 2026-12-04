@@ -370,7 +370,15 @@ test("blocks real links until legal texts are approved", async () => {
       PUBLIC_BASE_URL: url,
       ADMIN_PASSWORD: "test-password-long-enough",
       APP_SECRET: "test-only-secret-".repeat(4),
-      LEGAL_TEXT_APPROVED: "false"
+      BRAND_NAME: "tattoo bloom",
+      LEGAL_TEXT_APPROVED: "false",
+      SMTP_HOST: "smtp.example.test",
+      SMTP_PORT: "465",
+      SMTP_SECURE: "true",
+      SMTP_USER: "resend",
+      SMTP_PASS: "",
+      EMAIL_FROM: "sender@example.test",
+      EMAIL_TO: ""
     }
   });
 
@@ -390,6 +398,10 @@ test("blocks real links until legal texts are approved", async () => {
       body: JSON.stringify({ clientName: "Camila Ejemplo", service: "tatto" })
     });
     assert.equal(link.response.status, 503);
+    assert.match(link.data.error, /LEGAL_TEXT_APPROVED/);
+    assert.match(link.data.error, /SMTP_PASS/);
+    assert.match(link.data.error, /EMAIL_TO/);
+    assert.doesNotMatch(link.data.error, /SMTP_HOST|SMTP_USER|sender@example\.test/);
   } finally {
     child.kill();
   }
