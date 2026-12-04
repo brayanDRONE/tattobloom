@@ -355,7 +355,7 @@ async function start() {
     if (config.demo) document.querySelector("#welcome-demo-note").classList.remove("hidden");
     document.querySelector("#welcome-name").textContent = config.clientName;
     document.querySelector("#client-name").textContent = config.clientName;
-    document.querySelector("#service-name").textContent = config.service;
+    document.querySelector("#service-name").textContent = config.service === "tatto" ? "Tattoo" : config.service;
     document.querySelector("#form-introduction").textContent = config.introduction.join("\n\n");
     config.sections.forEach((section) => {
       section.questions.forEach((question) => {
